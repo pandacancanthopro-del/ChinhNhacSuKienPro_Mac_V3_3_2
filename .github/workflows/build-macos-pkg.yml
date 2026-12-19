@@ -1,0 +1,59 @@
+name: Build Chinh Nhac Su Kien macOS 3.3.2 Single Screen Universal PKG
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Sources/**'
+      - 'Effects/**'
+      - 'Resources/**'
+      - 'Tests/**'
+      - 'Info.plist'
+      - 'build-macos.sh'
+      - '.github/workflows/build-macos-pkg.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swiftc --version
+      - name: Parse Swift
+        run: swiftc -frontend -parse Sources/*.swift
+      - name: Validate web remote and player
+        run: |
+          python3 Tests/check_web.py
+          python3 Tests/check_single_screen.py
+      - name: Build Universal
+        run: |
+          chmod +x build-macos.sh
+          CI=true ./build-macos.sh
+      - name: Headless remote, QR, layout and stability self-test
+        run: '"build/YouTube MultiScreen Pro.app/Contents/MacOS/YouTubeMultiScreenPro" --remote-self-test'
+      - name: Package
+        run: |
+          set -euo pipefail
+          APP="build/YouTube MultiScreen Pro.app"
+          ARCHS=$(lipo -archs "$APP/Contents/MacOS/YouTubeMultiScreenPro")
+          echo "Architectures: $ARCHS"
+          echo "$ARCHS" | grep -qw x86_64
+          echo "$ARCHS" | grep -qw arm64
+          plutil -lint "$APP/Contents/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$APP/Contents/Info.plist")" = "11.0"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")" = "3.3.2"
+          test -f "$APP/Contents/Resources/Remote.html"
+          test -f "$APP/Contents/Resources/apple-touch-icon.png"
+          test -f "$APP/Contents/Resources/AppIcon.icns"
+          mkdir -p pkgroot/Applications dist
+          ditto "$APP" "pkgroot/Applications/YouTube MultiScreen Pro.app"
+          pkgbuild --root pkgroot --identifier vn.vitinhtrinhnuisap.youtubemultiscreen.pkg --version 3.3.2 --install-location / "dist/ChinhNhacSuKienPro_Mac_3_3_2_SingleScreen.pkg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ChinhNhacSuKienPro-Mac-3-3-2-SingleScreen-PKG
+          path: dist/*.pkg
+          if-no-files-found: error
