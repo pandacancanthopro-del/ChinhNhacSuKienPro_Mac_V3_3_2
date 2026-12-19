@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#122234"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Chỉnh Nhạc"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<title>Chỉnh Nhạc Sự Kiện • Mac Remote</title>
+<style>
+:root{color-scheme:dark;--bg:#101c2d;--panel:#1b2c41;--border:#35485e;--ink:#eef5ff;--muted:#aabbd0;--primary:#53d5b3;--danger:#ffadad}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,-apple-system,sans-serif;line-height:1.4;padding:16px 12px max(20px,env(safe-area-inset-bottom))}
+main{max-width:580px;margin:auto}header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 18px}h1{font-size:23px;margin:0;line-height:1.2}h2{font-size:17px;margin:0 0 12px}p{margin:8px 0}small,.muted{color:var(--muted);font-size:13px}.state{font-size:12px;font-weight:700;color:var(--muted);white-space:nowrap}.state.ok{color:var(--primary)}.card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:15px;margin-bottom:12px}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.row>*{min-width:0}.grow{flex:1}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+button,input,select,a.action{font:inherit;color:inherit;border:1px solid var(--border);border-radius:10px;min-height:44px;padding:10px;background:#24384f}input:not([type=range]),select{width:100%;margin:6px 0;background:#112033}input[type=range]{padding:0;min-height:34px;width:100%;accent-color:var(--primary)}button{cursor:pointer;font-weight:650}button.primary{background:var(--primary);color:#0f2b2b;border-color:transparent}button.danger{color:var(--danger)}button:disabled{opacity:.5}a.action{text-decoration:none;text-align:center;display:block}.notice{font-size:14px;color:var(--primary);overflow-wrap:anywhere;min-height:22px}.notice.error{color:var(--danger)}.song{display:flex;gap:9px;align-items:center;border-top:1px solid var(--border);padding:10px 0}.song img{width:76px;aspect-ratio:16/9;background:#132033;object-fit:cover;border-radius:7px}.song .title{overflow-wrap:anywhere;font-size:14px;font-weight:600}.song button{font-size:13px;padding:7px 10px;min-height:38px}.song-actions{display:flex;gap:5px}.timeline{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}summary{cursor:pointer;font-weight:700}ol{padding-left:20px}[hidden]{display:none!important}footer{color:var(--muted);font-size:12px;text-align:center;margin:15px 0}.titleline{display:flex;align-items:center;justify-content:space-between;gap:8px}
+/* Large, deliberate lock controls; disabled ranges remain legible and allow scrolling. */
+.locktoggle{min-height:44px;min-width:105px;font-size:13px;padding:8px 12px;white-space:nowrap}.locktoggle[aria-pressed="true"]{color:#ffd68b;border-color:#c6a066;background:#3c342b}.locktoggle[aria-pressed="false"]{color:var(--primary);border-color:#53d5b3}.lockbar{margin:10px 0;padding:9px 10px;border:1px solid var(--border);border-radius:12px;background:#112033}.rangehead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}.rangehead label{font-size:14px;font-weight:650}.rangehead span{font-variant-numeric:tabular-nums;font-size:13px}.rangehead .readout{flex:1;text-align:right}input[type=range]:disabled{opacity:1;accent-color:#94a8bd;touch-action:pan-y;cursor:default}input[type=range]:not(:disabled){touch-action:pan-y}.timeline{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body><main>
+<header><div><h1>Chỉnh Nhạc Sự Kiện</h1><small>Mac Web Remote • 3.3.2</small></div><span id="state" class="state">● Chưa kết nối</span></header>
+<section id="pairBox" class="card"><h2>Ghép đôi với máy Mac</h2><label for="pin">Nhập PIN 6 số trên Mac</label><div class="row"><input id="pin" class="grow" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="000000"><button id="pair" class="primary">Kết nối</button></div><small>Hoặc quét QR trong chương trình trên Mac.</small></section>
+<p id="message" class="notice" role="status" aria-live="polite"></p>
+<div id="controls" hidden>
+<section class="card">
+<div class="titleline"><h2>Đang phát trên TV</h2><small id="stageState">Chưa phát</small></div><div id="now">Chưa phát</div>
+<p class="notice error" id="stageError" hidden></p><button id="retry" data-cmd="retry" class="danger" hidden>↻ Thử lại bài</button> <button id="offlineFallback" data-cmd="offlineFallback">Nhạc offline dự phòng</button>
+<div class="row lockbar"><small id="lockSummary" class="grow">Đã khóa thanh điều chỉnh</small><button id="lockAll" class="locktoggle" type="button" aria-pressed="true">🔒 Khóa cả 3</button></div>
+<small>Chạm ổ khóa để cho phép kéo thanh. Các nút phát, tạm dừng và ±10 giây vẫn hoạt động.</small>
+<div class="rangehead"><label for="progress">Thời gian phát</label><button id="lockProgress" type="button" class="locktoggle" aria-pressed="true" aria-label="Khóa thanh thời gian phát">🔒 Đã khóa</button></div>
+<input type="range" id="progress" min="0" max="1000" value="0" disabled>
+<div class="timeline"><span id="elapsed">00:00</span><span id="total">--:--</span></div>
+<div class="grid"><button data-cmd="play" class="primary">▶ Phát</button><button data-cmd="pause">⏸ Dừng tạm</button><button data-cmd="stop" class="danger">■ Dừng</button><button data-cmd="back">−10 giây</button><button data-cmd="forward">+10 giây</button><button data-cmd="next">Bài tiếp</button></div>
+<div class="rangehead"><label for="volume">Âm lượng nhạc</label><span class="readout" id="volumeValue">70%</span><button id="lockVolume" type="button" class="locktoggle" aria-pressed="true" aria-label="Khóa thanh âm lượng nhạc">🔒 Đã khóa</button></div><input type="range" id="volume" min="0" max="100" step="1" value="70" disabled>
+<div class="grid2"><button data-cmd="mute">Tắt tiếng</button><button data-cmd="unmute">Bật tiếng</button></div>
+<div class="grid2" style="margin-top:8px"><button data-cmd="fadeIn">Fade In</button><button data-cmd="fadeOut">Fade Out</button><button data-cmd="duck" id="duck">MC: giảm nhạc</button><button data-cmd="autoNext" id="autoNext">Tự phát tiếp</button></div>
+</section>
+<section class="card"><h2>Tìm và thêm bài</h2>
+<label for="search" class="muted">Tên bài hát</label><input id="search" placeholder="Nhập tên bài hoặc dùng micro bàn phím">
+<div class="grid2"><button id="searchMac">Tìm trên Mac</button><a class="action" id="youtube" href="https://www.youtube.com" target="_blank" rel="noopener noreferrer">Mở YouTube</a></div>
+<label for="url" class="muted">Dán liên kết video YouTube</label><input id="url" inputmode="url" placeholder="https://youtu.be/…"><input id="title" placeholder="Tên bài (không bắt buộc)">
+<button id="add" class="primary" style="width:100%">＋ Thêm danh sách chờ</button>
+<small>Mở YouTube, sao chép liên kết rồi quay lại đây để dán. Nhấn thêm không làm đổi bài đang phát.</small></section>
+<section class="card"><div class="titleline"><h2>Danh sách chờ</h2><small id="count">0 bài</small></div><div id="queue"></div><div class="row" style="margin-top:8px"><button id="queuePrev">◀</button><small class="grow" id="queuePage">Trang 1/1</small><button id="queueNext">▶</button></div><button id="reload" style="width:100%;margin-top:8px">↻ Cập nhật</button></section>
+<section class="card"><h2>10 ô phát nhanh</h2><div id="quickSlots" class="grid2"></div></section>
+<section class="card"><h2>Hiệu ứng sân khấu</h2><select id="effects" aria-label="Hiệu ứng"></select><div class="grid2"><button id="effectPlay">▶ Phát hiệu ứng</button><button data-cmd="effectStop">■ Dừng tất cả</button></div><p id="fxStatus" class="muted" aria-live="polite">FX độc lập với âm lượng nhạc</p><div class="rangehead"><label for="effectVolume">Âm lượng FX</label><span class="readout" id="fxValue">70%</span><button id="lockFX" type="button" class="locktoggle" aria-pressed="true" aria-label="Khóa thanh âm lượng hiệu ứng">🔒 Đã khóa</button></div><input type="range" id="effectVolume" min="0" max="100" value="70" disabled></section>
+<section class="card"><details id="install"><summary>Thêm icon vào màn hình điện thoại</summary><ol id="installSteps"><li>iPhone: mở Safari → Chia sẻ → Thêm vào MH chính.</li><li>Android: mở Chrome → menu ⋮ → Thêm vào màn hình chính.</li></ol><small>Ghép đôi trước khi thêm icon. Nếu Mac đổi IP hoặc đặt lại PIN, quét QR mới.</small></details><button id="forget" class="danger" style="width:100%;margin-top:12px">Hủy ghép đôi trên điện thoại</button></section>
+</div>
+<footer>Chỉ dùng Wi-Fi tin cậy. Kết nối nội bộ HTTP chưa mã hóa. Không chia sẻ QR, liên kết ghép đôi hoặc mở cổng ra Internet.</footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), key='ytmsMacRemoteV1';
+let token='', connected=false, polling=false, pending=false, sliding=false, fxSliding=false, seeking=false, rendered='', effectKey='';
+const lockKey='ytmsMacRemoteSliderLocksV32';
+const sliderLocks={progress:true,volume:true,effectVolume:true};
+const lockButtons={progress:'lockProgress',volume:'lockVolume',effectVolume:'lockFX'};
+let lastStatus=null,seekSongID='',page=0,quickSignature='',commandEpoch=0;const PAGE_SIZE=30;
+try{const saved=JSON.parse(localStorage.getItem(lockKey)||'{}');for(const id of Object.keys(sliderLocks))if(typeof saved?.[id]==='boolean')sliderLocks[id]=saved[id]}catch(_){}
+function applyLocks(){
+ for(const id of Object.keys(sliderLocks)){
+   const locked=sliderLocks[id],button=$(lockButtons[id]),input=$(id);
+   button.setAttribute('aria-pressed',String(locked));
+   button.textContent=locked?'🔒 Đã khóa':'🔓 Đang mở';
+   input.disabled=locked||!connected||(id==='progress'&&!(lastStatus?.duration>0&&lastStatus?.songID&&lastStatus?.led!==false&&lastStatus?.stageState!=='failed'));
+ }
+ const count=Object.values(sliderLocks).filter(Boolean).length;
+ $('lockSummary').textContent=count===3?'Đã khóa 3 thanh • chỉ xem':count===0?'Đã mở cả 3 thanh':('Đã khóa '+count+'/3 thanh');
+ $('lockAll').setAttribute('aria-pressed',String(count===3));
+ $('lockAll').textContent=count===3?'🔓 Mở cả 3':'🔒 Khóa cả 3';
+}
+function setLock(id,locked){
+ sliderLocks[id]=locked;
+ if(id==='progress'){seeking=false;seekSongID=''}
+ if(id==='volume')sliding=false;
+ if(id==='effectVolume')fxSliding=false;
+ try{localStorage.setItem(lockKey,JSON.stringify(sliderLocks))}catch(_){}
+ applyLocks();
+ if(lastStatus&&connected)render(lastStatus);
+}
+for(const id of Object.keys(sliderLocks))$(lockButtons[id]).onclick=()=>setLock(id,!sliderLocks[id]);
+$('lockAll').onclick=()=>{
+ const next=!Object.values(sliderLocks).every(Boolean);
+ for(const id of Object.keys(sliderLocks))setLock(id,next);
+};
+function getSaved(){try{return localStorage.getItem(key)||''}catch(_){return ''}}
+function remember(value){
+ token=/^[A-F0-9]{48}$/.test(value)?value:'';
+ try{if(token)localStorage.setItem(key,token);else localStorage.removeItem(key)}catch(_){}
+ try{history.replaceState(null,'',location.pathname+(token?'?pair='+encodeURIComponent(token):''))}catch(_){}
+}
+const fromURL=new URLSearchParams(location.search).get('pair')||new URLSearchParams(location.hash.slice(1)).get('pair');
+remember(fromURL||getSaved());
+function setConnection(ok){
+ connected=ok;
+ if(!ok){sliding=fxSliding=seeking=false;seekSongID=''}
+ $('state').className='state'+(ok?' ok':'');$('state').textContent=ok?'● Đã kết nối':'○ Chưa kết nối';
+ $('pairBox').hidden=!!token&&ok;$('controls').hidden=!ok;applyLocks();
+}
+function message(value,error=false){$('message').textContent=value||'';$('message').className='notice'+(error?' error':'')}
+function forget(){commandEpoch++;remember('');$('pin').value='';lastStatus=null;seeking=sliding=fxSliding=false;seekSongID='';setConnection(false);rendered='';effectKey='';quickSignature='';page=0}
+async function api(command,value='',expected=''){
+ const sent=token, controller=new AbortController(), timeout=setTimeout(()=>controller.abort(),8000);
+ try{
+  const response=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
+    body:JSON.stringify({command,value,expected,pin:command==='pairDevice'?$('pin').value.trim():'',token:sent}),signal:controller.signal});
+  const result=await response.json();
+  if(response.status===403&&command!=='pairDevice'&&token===sent){forget();message('Cần ghép đôi lại với Mac.',true)}
+  if(!response.ok||result.error)throw new Error(result.error||'Lỗi '+response.status);
+  return result;
+ }catch(e){if(e.name==='AbortError'||e instanceof TypeError){setConnection(false);throw new Error('Không kết nối được Mac. Kiểm tra Wi-Fi và Remote.')}throw e}
+ finally{clearTimeout(timeout)}
+}
+function time(s){s=Math.max(0,Math.floor(Number(s)||0));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function render(x){
+ if(!x)return;
+ if(!Array.isArray(x.queue)){
+   if(lastStatus&&lastStatus.queueRevision===x.queueRevision&&Array.isArray(lastStatus.queue))x={...x,queue:lastStatus.queue};
+   else return;
+ }
+ lastStatus=x;
+ if(seeking&&x.songID!==seekSongID){seeking=false;seekSongID=''}
+ setConnection(true);
+ $('now').textContent=x.title||'Chưa phát';
+ $('stageState').textContent=(x.stageLabel||'Chưa phát')+(x.led===false?' • LED chưa sẵn sàng':'');
+ $('stageError').hidden=!x.stageError;$('stageError').textContent=x.stageError||'';
+ $('retry').hidden=x.stageState!=='failed';
+ $('duck').textContent=x.ducked?'MC: khôi phục':'MC: giảm nhạc';
+ const fxCount=Number(x.fxCount)||0;
+ $('fxStatus').textContent=x.fxPlaying?('Đang phát '+fxCount+' FX · '+(x.fxDucking?'Nhạc đang giảm tạm thời':'Âm lượng nhạc độc lập')):('Đã dừng FX · '+(x.fxAutoDuck?'Tự giảm nhạc: BẬT':'Tự giảm nhạc: TẮT'));
+
+ $('autoNext').textContent=x.autoNext===false?'Tự phát: TẮT':'Tự phát: BẬT';
+ $('elapsed').textContent=time(x.position);$('total').textContent=x.duration>0?time(x.duration):'--:--';
+ if(!seeking||sliderLocks.progress){$('progress').value=x.duration>0?Math.max(0,Math.min(1000,Math.round(1000*x.position/x.duration))):0}
+ if(!sliding){$('volume').value=x.volume;$('volumeValue').textContent=Math.round(x.volume)+'%'+(x.muted?' (tắt tiếng)':(typeof x.effectiveVolume==='number'&&Math.round(x.volume)!==x.effectiveVolume?' → '+x.effectiveVolume+'%':''))}
+ if(!fxSliding){$('effectVolume').value=x.effectVolume;$('fxValue').textContent=x.effectVolume+'%'}
+ $('count').textContent=(x.queueCount||x.queue.length)+' bài'+(x.queueCount>x.queue.length?' · hiện '+x.queue.length:'');
+ const pages=Math.max(1,Math.ceil(x.queue.length/PAGE_SIZE));page=Math.min(page,pages-1);
+ $('queuePage').textContent='Trang '+(page+1)+'/'+pages;$('queuePrev').disabled=page===0;$('queueNext').disabled=page>=pages-1;
+ const signature=(x.queueRevision||JSON.stringify(x.queue))+'|'+page;
+ if(signature!==rendered){
+   rendered=signature;const list=$('queue');list.replaceChildren();
+   if(!x.queue.length){const p=document.createElement('p');p.className='muted';p.textContent='Chưa có bài trong danh sách.';list.append(p)}
+   x.queue.slice(page*PAGE_SIZE,(page+1)*PAGE_SIZE).forEach((song,offset)=>{
+     const index=page*PAGE_SIZE+offset;
+     const row=document.createElement('div');row.className='song';
+     if(song.thumb){const img=document.createElement('img');img.src=song.thumb;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';row.append(img)}
+     const title=document.createElement('div');title.className='title grow';title.textContent=(index+1)+'. '+song.title;row.append(title);
+     const actions=document.createElement('div');actions.className='song-actions';
+     const play=document.createElement('button');play.className='primary';play.textContent='▶';play.setAttribute('aria-label','Phát '+song.title);play.onclick=()=>send('queuePlay',String(index),song.id);
+     const up=document.createElement('button');up.textContent='↑';up.disabled=index===0;up.onclick=()=>send('queueUp',String(index),song.id);
+     const down=document.createElement('button');down.textContent='↓';down.disabled=index===x.queue.length-1;down.onclick=()=>send('queueDown',String(index),song.id);
+     const remove=document.createElement('button');remove.className='danger';remove.textContent='Xóa';remove.onclick=()=>{if(confirm('Bỏ bài này khỏi danh sách?'))send('queueRemove',String(index),song.id)};
+     actions.append(play,up,down,remove);row.append(actions);list.append(row)
+   })
+ }
+ const quick=JSON.stringify(x.quickSlots||[]);
+ if(quick!==quickSignature){
+   quickSignature=quick;const holder=$('quickSlots');holder.replaceChildren();
+   (x.quickSlots||[]).forEach(slot=>{const b=document.createElement('button');b.textContent=(slot.slot+1)+'. '+slot.title;b.disabled=!slot.id;b.onclick=()=>send('quickPlay',String(slot.slot),slot.id);holder.append(b)})
+ }
+ const effects=JSON.stringify(x.effects||[]);
+ if(effectKey!==effects){effectKey=effects;const el=$('effects'),previous=el.value;el.replaceChildren();(x.effects||[]).forEach((name,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=name;el.append(o)});if(Array.from(el.options).some(o=>o.value===previous))el.value=previous}
+}
+async function sync(){
+ if(!token||polling||pending||document.hidden)return;polling=true;const epoch=commandEpoch;
+ try{const x=await api('status','',lastStatus?.queueRevision||'');if(!pending&&epoch===commandEpoch)render(x)}catch(e){if(epoch===commandEpoch){setConnection(false);message(e.message,true)}}
+ finally{polling=false}
+}
+async function send(command,value='',expected=''){
+ const id={setVolume:'volume',effectVolume:'effectVolume',seek:'progress'}[command];
+ if(id&&(sliderLocks[id]||$(id).disabled||!connected)){if(lastStatus&&connected)render(lastStatus);return}
+ if(!token||pending||!connected)return;pending=true;const epoch=++commandEpoch;
+ try{const x=await api(command,value,expected);if(epoch===commandEpoch){render(x);message(x.message||'Đã gửi lệnh')}}
+ catch(e){if(epoch===commandEpoch)message(e.message,true)}
+ finally{pending=false;sync()}
+}
+async function pair(){
+ if(pending)return;if(!/^\d{6}$/.test($('pin').value.trim())){message('Nhập đủ 6 số PIN.',true);return}
+ pending=true;$('pair').disabled=true;
+ try{const result=await api('pairDevice');remember(result.token);$('pin').value='';const x=await api('status');render(x);message('Đã ghép đôi, có thể thêm icon vào màn hình chính.')}
+ catch(e){message(e.message,true)}
+ finally{pending=false;$('pair').disabled=false}
+}
+$('pair').onclick=pair;$('pin').onkeydown=e=>{if(e.key==='Enter')pair()};
+$('forget').onclick=()=>{forget();message('Đã hủy kết nối trên thiết bị này. Đổi PIN trên Mac để thu hồi mọi token cũ.')};
+$('reload').onclick=()=>{if(lastStatus)lastStatus={...lastStatus,queueRevision:''};sync()};$('queuePrev').onclick=()=>{if(page>0&&lastStatus){page--;render(lastStatus)}};$('queueNext').onclick=()=>{if(lastStatus&&page+1<Math.ceil(lastStatus.queue.length/PAGE_SIZE)){page++;render(lastStatus)}};document.querySelectorAll('[data-cmd]').forEach(b=>b.onclick=()=>send(b.dataset.cmd));
+$('add').onclick=async()=>{
+ const url=$('url').value.trim(),title=$('title').value.trim();let parsed;
+ try{parsed=new URL(url)}catch(_){message('Dán liên kết video YouTube hợp lệ.',true);return}
+ if(parsed.protocol!=='https:'||!['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','youtu.be'].includes(parsed.hostname)){message('Chỉ nhận video YouTube HTTPS.',true);return}
+ if(pending||!token)return;pending=true;const epoch=++commandEpoch;
+ try{const result=await api('shareAdd',url,title);if(epoch===commandEpoch){render(result);message(result.message||'Đã thêm');$('url').value='';$('title').value=''}}
+ catch(e){message(e.message,true)}finally{pending=false;sync()}
+};
+$('searchMac').onclick=()=>{const x=$('search').value.trim();if(x)send('searchMac',x);else message('Nhập tên bài hát.',true)};
+$('youtube').onclick=()=>{$('youtube').href='https://www.youtube.com/results?search_query='+encodeURIComponent($('search').value.trim())};
+$('volume').oninput=()=>{if($('volume').disabled)return;sliding=true;$('volumeValue').textContent=$('volume').value+'%'};
+$('volume').onchange=async()=>{if(sliding&&!$('volume').disabled)await send('setVolume',$('volume').value);sliding=false;if(lastStatus&&connected)render(lastStatus);sync()};
+$('effectVolume').oninput=()=>{if($('effectVolume').disabled)return;fxSliding=true;$('fxValue').textContent=$('effectVolume').value+'%'};
+$('effectVolume').onchange=async()=>{if(fxSliding&&!$('effectVolume').disabled)await send('effectVolume',$('effectVolume').value);fxSliding=false;if(lastStatus&&connected)render(lastStatus);sync()};
+$('progress').oninput=()=>{
+ if($('progress').disabled)return;
+ if(!seeking){seekSongID=lastStatus?.songID||'';seeking=true}
+};
+$('progress').onchange=async()=>{
+ if(seeking&&!$('progress').disabled&&seekSongID&&seekSongID===lastStatus?.songID)
+    await send('seek',String(Number($('progress').value)/1000),seekSongID);
+ seeking=false;seekSongID='';if(lastStatus&&connected)render(lastStatus);sync();
+};
+$('progress').onpointercancel=()=>{seeking=false;seekSongID='';if(lastStatus&&connected)render(lastStatus);sync()};
+$('volume').onpointercancel=()=>{sliding=false;if(lastStatus&&connected)render(lastStatus);sync()};
+$('effectVolume').onpointercancel=()=>{fxSliding=false;if(lastStatus&&connected)render(lastStatus);sync()};
+$('effectPlay').onclick=()=>{if($('effects').options.length)return send('effectPlay',$('effects').value,lastStatus?.effects?.[Number($('effects').value)]||'')};
+setConnection(false);sync();setInterval(sync,2500);window.addEventListener('online',sync);window.addEventListener('pageshow',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()});
+</script></body></html>
